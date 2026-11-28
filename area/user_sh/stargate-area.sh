@@ -22,6 +22,13 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
   #   XX_MANUAL      - ручной выбор прокси страны
   #   XX_FASTEST     - самый быстрый прокси страны (url-test) [если SG_FASTEST=true]
   #   XX_FAILOVER    - резервный прокси страны (fallback) [если SG_FAILOVER=true]
+  # Дополнительно создаются объединенные группы по всем странам из SG_COUNTRIES
+  # одновременно (только если валидных стран две и больше):
+  #   AREA_AUTO        - автоматический выбор по всем выбранным странам (AREA_FASTEST → AREA_FAILOVER → AUTO)
+  #   AREA_LOADBALANCE - балансировка нагрузки по всем выбранным странам [если SG_LOADBALANCE=true]
+  #   AREA_MANUAL      - ручной выбор прокси всех выбранных стран
+  #   AREA_FASTEST     - самый быстрый прокси всех выбранных стран (url-test) [если SG_FASTEST=true]
+  #   AREA_FAILOVER    - резервный прокси всех выбранных стран (fallback) [если SG_FAILOVER=true]
   # SG_CODE - режим фильтрации прокси по стране
   #   false (по умолчанию) - фильтр только по флагу эмодзи (🇺🇸, 🇩🇪 и т.д.)
   #   true - фильтр по флагу И коду страны (🇺🇸|US, 🇩🇪|DE и т.д.)
@@ -140,6 +147,9 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
   AREA_GROUPS_BLOCK=""
   AREA_GROUPS_LIST=""
   AREA_SELECTOR_PROXIES=""
+  AREA_VALID_COUNT=0
+  ALL_FILTER_PARTS=""
+  ALL_CODES=""
 
   # Разбиваем SG_COUNTRIES по запятой во временный файл
   echo "$SG_COUNTRIES" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' >/tmp/.area_countries.$$
@@ -193,6 +203,19 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     else
       FILTER_PATTERN="(?i)${FLAG}"
       FILTER_COMMENT="Только серверы ${COUNTRY_NAME_GEN} (флаг)"
+    fi
+
+    # Части общего фильтра и коды для объединенных групп всех выбранных стран
+    AREA_VALID_COUNT=$((AREA_VALID_COUNT + 1))
+    if [ -z "$ALL_CODES" ]; then
+      ALL_CODES="${CODE}"
+    else
+      ALL_CODES="${ALL_CODES}, ${CODE}"
+    fi
+    if [ "$SG_CODE" = "true" ]; then
+      ALL_FILTER_PARTS="${ALL_FILTER_PARTS:+${ALL_FILTER_PARTS}|}${FLAG}|${CODE}"
+    else
+      ALL_FILTER_PARTS="${ALL_FILTER_PARTS:+${ALL_FILTER_PARTS}|}${FLAG}"
     fi
 
     # --------------------------------------------------------------------------
@@ -275,6 +298,126 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
   done </tmp/.area_countries.$$
 
   rm -f /tmp/.area_countries.$$
+
+  # --------------------------------------------------------------------------
+  # Объединенные группы по всем выбранным странам (AREA_*)
+  # --------------------------------------------------------------------------
+  # Две и больше валидных страны: иначе AREA_* полностью дублирует группу этой страны
+  if [ "$AREA_VALID_COUNT" -ge 2 ]; then
+    echo "stargate-area.sh: Generating combined AREA groups for $ALL_CODES"
+
+    # Общий фильтр - объединение шаблонов всех стран
+    if [ "$SG_CODE" = "true" ]; then
+      ALL_FILTER="${ALL_FILTER_PARTS}"
+      ALL_FILTER_COMMENT="Серверы выбранных стран (флаг или код)"
+    else
+      ALL_FILTER="(?i)${ALL_FILTER_PARTS}"
+      ALL_FILTER_COMMENT="Серверы выбранных стран (флаг)"
+    fi
+
+    # --------------------------------------------------------------------------
+    # Списки для proxy_list_all и SELECTOR - объединенные группы идут первыми
+    # --------------------------------------------------------------------------
+    COMBINED_LIST="
+  - AREA_AUTO"
+    if [ "$SG_LOADBALANCE" = "true" ]; then
+      COMBINED_LIST="${COMBINED_LIST}
+  - AREA_LOADBALANCE"
+    fi
+    COMBINED_LIST="${COMBINED_LIST}
+  - AREA_MANUAL
+"
+
+    COMBINED_PROXIES="      - AREA_AUTO"
+    if [ "$SG_LOADBALANCE" = "true" ]; then
+      COMBINED_PROXIES="${COMBINED_PROXIES}
+      - AREA_LOADBALANCE"
+    fi
+    COMBINED_PROXIES="${COMBINED_PROXIES}
+      - AREA_MANUAL
+"
+
+    # --------------------------------------------------------------------------
+    # Блоки proxy-groups объединенных стран
+    # --------------------------------------------------------------------------
+
+    # Формируем список прокси для AREA_AUTO в зависимости от настроек FASTEST и FAILOVER
+    AREA_AUTO_PROXIES=""
+    if [ "$SG_FASTEST" = "true" ]; then
+      AREA_AUTO_PROXIES="${AREA_AUTO_PROXIES}
+      - AREA_FASTEST"
+    fi
+    if [ "$SG_FAILOVER" = "true" ]; then
+      AREA_AUTO_PROXIES="${AREA_AUTO_PROXIES}
+      - AREA_FAILOVER"
+    fi
+    # если выбранные страны недоступны - перейти на общий AUTO для сохранения связности
+    AREA_AUTO_PROXIES="${AREA_AUTO_PROXIES}
+      - AUTO"
+
+    COMBINED_BLOCK="
+    # --------------------------------------------------------------------------
+    # ОБЪЕДИНЕННЫЕ ГРУППЫ ВЫБРАННЫХ СТРАН (${ALL_CODES})
+    # --------------------------------------------------------------------------
+    # AREA_AUTO - полностью автоматический выбор (все выбранные страны)
+  - name: AREA_AUTO
+    type: fallback    # Переключение при отказе
+    proxies:
+      ${AREA_AUTO_PROXIES}
+    <<: *health_check    # Параметры проверки
+"
+    if [ "$SG_LOADBALANCE" = "true" ]; then
+      COMBINED_BLOCK="${COMBINED_BLOCK}
+    # AREA_LOADBALANCE - распределение нагрузки (все выбранные страны)
+  - name: AREA_LOADBALANCE
+    type: load-balance              # Балансировка нагрузки
+    strategy: ${LOADBALANCE_STRATEGY}
+    use: *providers_list
+    filter: \"${ALL_FILTER}\"
+    exclude-type: *exclude_wg       # WG отдельно в AWG
+    <<: *health_check               # Параметры тестирования
+    hidden: false                   # Показывать в интерфейсе
+"
+    fi
+    COMBINED_BLOCK="${COMBINED_BLOCK}
+    # AREA_MANUAL - ручной выбор прокси (все выбранные страны)
+  - name: AREA_MANUAL
+    type: select    # Ручной выбор
+    use: *providers_list    # Использовать провайдеры
+    filter: '${ALL_FILTER}'    # ${ALL_FILTER_COMMENT}
+"
+
+    if [ "$SG_FASTEST" = "true" ]; then
+      COMBINED_BLOCK="${COMBINED_BLOCK}
+    # AREA_FASTEST - самый быстрый прокси (все выбранные страны)
+  - name: AREA_FASTEST
+    type: url-test    # Тестирование скорости
+    use: *providers_list    # Использовать провайдеры
+    filter: \"${ALL_FILTER}\"    # ${ALL_FILTER_COMMENT}
+    exclude-type: *exclude_wg    # WG отдельно в AWG
+    <<: *url_test    # Параметры тестирования
+"
+    fi
+
+    if [ "$SG_FAILOVER" = "true" ]; then
+      COMBINED_BLOCK="${COMBINED_BLOCK}
+    # AREA_FAILOVER - резервный прокси (все выбранные страны)
+  - name: AREA_FAILOVER
+    type: fallback    # Переключение при отказе
+    use: *providers_list    # Использовать провайдеры
+    filter: \"${ALL_FILTER}\"    # ${ALL_FILTER_COMMENT}
+    exclude-type: *exclude_wg    # WG отдельно в AWG
+    <<: *health_check    # Параметры проверки
+"
+    fi
+
+    # Объединенные группы добавляем перед группами отдельных стран
+    AREA_GROUPS_LIST="${COMBINED_LIST}${AREA_GROUPS_LIST}"
+    AREA_SELECTOR_PROXIES="${COMBINED_PROXIES}${AREA_SELECTOR_PROXIES}"
+    AREA_GROUPS_BLOCK="${COMBINED_BLOCK}${AREA_GROUPS_BLOCK}"
+  elif [ "$AREA_VALID_COUNT" -eq 1 ]; then
+    echo "stargate-area.sh: Only one valid country, combined AREA groups skipped"
+  fi
 
   # Экспортируем переменные для использования в шаблоне
   export AREA_GROUPS_BLOCK
