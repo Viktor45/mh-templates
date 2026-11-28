@@ -87,6 +87,9 @@ dns:
   fake-ip-range: $DNS_FAKE_IP_RANGE          # Настройка диапазона IP для режима fakeip
   fake-ip-ttl: $DNS_FAKE_IP_TTL              # TTL, возвращаемый запросами fakeip
   fake-ip-filter-mode: $DNS_FAKE_IP_FILTER_MODE    # Режим списка fake-ip-filter: blacklist или whitelist
+  # Дополнительные исключения задаются переменной DNS_FAKE_IP_FILTER:
+  # домены и SRC-IP-CIDR, например SRC-IP-CIDR,192.168.77.7/32
+  # Для SRC-IP-CIDR нужна версия образа от ноября 2026
   fake-ip-filter:                            # Исключить из fake-ip ресурсы lan/captive/time/stun
     - +.lan
     - +.local
@@ -101,6 +104,7 @@ dns:
     - +.ntp.org
     - +.stun.*.*
     - +.stun.*.*.*
+$DNS_FAKE_IP_FILTER
   default-nameserver: $DNS_DEFAULT_NAMESERVER    # DNS для резолва адресов из nameserver (bootstrap)
   nameserver: $DNS_NAMESERVER                    # Основные DNS-серверы (по умолчанию system, список через |)
   proxy-server-nameserver: $DNS_PROXY_SERVER_NAMESERVER    # DNS для резолва имен прокси-серверов
@@ -137,7 +141,7 @@ $PROVIDERS_BLOCK
 # Проверяет доступность прокси-сервера по указанному URL
 health_check: &health_check
   url: $HEALTH_CHECK_URL                           # URL для проверки доступности прокси
-  interval: $HEALTH_CHECK_INTERVAL                 # Интервал проверки в секундах
+  interval: $HEALTH_CHECK_INTERVAL                 # Интервал проверки в секундах (по умолчанию 60)
   expected-status: $HEALTH_CHECK_EXPECTED_STATUS   # Ожидаемый HTTP-статус ответа
   lazy: $HEALTH_CHECK_LAZY                         # Тестировать сразу при запуске
   timeout: $HEALTH_CHECK_TIMEOUT                   # Таймаут ожидания ответа в миллисекундах

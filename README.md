@@ -437,7 +437,7 @@
 | `DNS_PREFER_H3`                   | Предпочитать HTTP/3 для DNS-over-HTTPS                        | `true` / `false`                                              |
 | `DNS_RESPECT_RULES`               | Резолвить DNS-запросы по правилам маршрутизации               | `true` / `false`                                              |
 | `DNS_FAKE_IP_FILTER_MODE`         | Режим списка fake-ip-filter: `blacklist` или `whitelist`      | `blacklist`, `whitelist`                                      |
-| `DNS_FAKE_IP_FILTER`              | Список доменов для fake-ip-filter через `\|`                  | `+.lan\|+.local\|+.ntp.org`                                  |
+| `DNS_FAKE_IP_FILTER`              | Домены и `SRC-IP-CIDR` для fake-ip-filter через `\|`                  | `+.lan\|SRC-IP-CIDR,192.168.77.7/32`                     |
 | `DNS_NAMESERVER`                  | Основные DNS-серверы через `\|`                               | `system`, `8.8.8.8\|1.1.1.1`                                 |
 | `DNS_DEFAULT_NAMESERVER`          | DNS для резолва адресов из nameserver (bootstrap) через `\|`  | `system`, `8.8.8.8`                                          |
 | `DNS_PROXY_SERVER_NAMESERVER`     | DNS для резолва имен прокси-серверов через `\|`               | `system`, `8.8.8.8`                                          |
@@ -460,7 +460,7 @@
 /container envs add list=MIHOMO key=DNS_NAMESERVER value="system|udp://8.8.8.8"
 ```
 
-В шаблонах Stargate список `fake-ip-filter` (исключение lan/captive/time/stun из fake-ip) зафиксирован в самом шаблоне и переменной `DNS_FAKE_IP_FILTER` не переопределяется - она действует в стандартном `default_config.yaml` из образа. Режим списка управляется переменной `DNS_FAKE_IP_FILTER_MODE` и в шаблонах работает.
+В шаблонах Stargate список `fake-ip-filter` (исключение lan/captive/time/stun из fake-ip) зафиксирован в самом шаблоне. Переменная `DNS_FAKE_IP_FILTER` добавляет к нему свои элементы - домены и правила `SRC-IP-CIDR` (например, `SRC-IP-CIDR,192.168.77.7/32` выпустит клиента с этого адреса напрямую, минуя fake-ip). Для `SRC-IP-CIDR` нужна версия образа от ноября 2026 - обновите образ, прежде чем задавать такую запись. Режим списка управляется переменной `DNS_FAKE_IP_FILTER_MODE`.
 
 **Переменные подписок:**
 
@@ -471,7 +471,7 @@
 | `HEALTH_CHECK_ENABLE`          | Включить проверку здоровья прокси                 | `true` / `false`                       |
 | `HEALTH_CHECK_URL`             | URL для проверки прокси                           | `https://www.gstatic.com/generate_204` |
 | `HEALTH_CHECK_EXPECTED_STATUS` | Ожидаемый HTTP статус                             | `204`                                  |
-| `HEALTH_CHECK_INTERVAL`        | Интервал проверки здоровья (сек)                  | `300`                                  |
+| `HEALTH_CHECK_INTERVAL`        | Интервал проверки здоровья (сек)                  | `60`                                   |
 | `HEALTH_CHECK_TIMEOUT`         | Таймаут ожидания ответа (мс)                      | `5000`                                 |
 | `HEALTH_CHECK_LAZY`            | Отложенная проверка прокси                        | `true` / `false`                       |
 | `PROVIDER_INTERVAL`            | Интервал обновления подписок (сек)                | `3600`                                 |
