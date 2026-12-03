@@ -257,6 +257,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     use: *providers_list
     filter: \"${FILTER_PATTERN}\"
     exclude-type: *exclude_wg       # WG отдельно в AWG
+    exclude-filter: *exclude_ru     # Исключить российские серверы
     <<: *health_check               # Параметры тестирования
     hidden: false                   # Показывать в интерфейсе
 "
@@ -278,6 +279,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     use: *providers_list    # Использовать провайдеры
     filter: \"${FILTER_PATTERN}\"    # ${FILTER_COMMENT}
     exclude-type: *exclude_wg    # WG отдельно в AWG
+    exclude-filter: *exclude_ru     # Исключить российские серверы
     <<: *url_test    # Параметры тестирования
 "
     fi
@@ -291,6 +293,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     use: *providers_list    # Использовать провайдеры
     filter: \"${FILTER_PATTERN}\"    # ${FILTER_COMMENT}
     exclude-type: *exclude_wg    # WG отдельно в AWG
+    exclude-filter: *exclude_ru     # Исключить российские серверы
     <<: *health_check    # Параметры проверки
 "
     fi
@@ -375,6 +378,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     use: *providers_list
     filter: \"${ALL_FILTER}\"
     exclude-type: *exclude_wg       # WG отдельно в AWG
+    exclude-filter: *exclude_ru     # Исключить российские серверы
     <<: *health_check               # Параметры тестирования
     hidden: false                   # Показывать в интерфейсе
 "
@@ -395,6 +399,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     use: *providers_list    # Использовать провайдеры
     filter: \"${ALL_FILTER}\"    # ${ALL_FILTER_COMMENT}
     exclude-type: *exclude_wg    # WG отдельно в AWG
+    exclude-filter: *exclude_ru     # Исключить российские серверы
     <<: *url_test    # Параметры тестирования
 "
     fi
@@ -407,6 +412,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     use: *providers_list    # Использовать провайдеры
     filter: \"${ALL_FILTER}\"    # ${ALL_FILTER_COMMENT}
     exclude-type: *exclude_wg    # WG отдельно в AWG
+    exclude-filter: *exclude_ru     # Исключить российские серверы
     <<: *health_check    # Параметры проверки
 "
     fi
