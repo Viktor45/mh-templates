@@ -16,6 +16,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
   #   SG_FASTEST="true"  # true = разрешить блоки поиска быстрого
   #   SG_FAILOVER="true" # true = разрешить блоки поиска отказоустойчивого
   #   SG_LOADBALANCE="true" # true = разрешить блоки поиска балансировки нагрузки
+  #   SG_HIDDEN="false" # false = все группы видны, true = скрыть автоматические
   # Для каждой страны создаются группы:
   #   XX_AUTO        - автоматический выбор (FASTEST → FAILOVER → AUTO)
   #   XX_LOADBALANCE - балансировка нагрузки
@@ -33,11 +34,15 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
   #   false (по умолчанию) - фильтр только по флагу эмодзи (🇺🇸, 🇩🇪 и т.д.)
   #   true - фильтр по флагу И коду страны (🇺🇸|US, 🇩🇪|DE и т.д.)
   # По умолчанию false, если не установлен
+  # SG_HIDDEN - скрывать ли автоматические группы в интерфейсе (true/false)
+  #   true - скрыть XX_AUTO, XX_FASTEST, XX_FAILOVER и AREA_AUTO, AREA_FASTEST, AREA_FAILOVER
+  #   false (по умолчанию) - показывать все группы
   SG_CODE="${SG_CODE:-false}"
   SG_FASTEST="${SG_FASTEST:-true}"
   SG_FAILOVER="${SG_FAILOVER:-true}"
   SG_LOADBALANCE="${SG_LOADBALANCE:-true}"
   LOADBALANCE_STRATEGY="${LOADBALANCE_STRATEGY:-consistent-hashing}"
+  SG_HIDDEN="${SG_HIDDEN:-false}"
 
   # Карта флагов для кодов стран
   get_flag() {
@@ -242,7 +247,8 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     # --------------------------------------------------------------------------
     # ${CODE}_AUTO - полностью автоматический выбор (${COUNTRY_NAME})
   - name: ${CODE}_AUTO
-    type: fallback    # Переключение при отказе
+    type: fallback        # Переключение при отказе
+    hidden: ${SG_HIDDEN}  # Скрыть в интерфейсе
     proxies:
       ${AUTO_PROXIES_LIST}
     <<: *health_check    # Параметры проверки
@@ -279,7 +285,8 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     use: *providers_list    # Использовать провайдеры
     filter: \"${FILTER_PATTERN}\"    # ${FILTER_COMMENT}
     exclude-type: *exclude_wg    # WG отдельно в AWG
-    exclude-filter: *exclude_ru     # Исключить российские серверы
+    exclude-filter: *exclude_ru  # Исключить российские серверы
+    hidden: ${SG_HIDDEN}         # Скрыть в интерфейсе
     <<: *url_test    # Параметры тестирования
 "
     fi
@@ -294,6 +301,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     filter: \"${FILTER_PATTERN}\"    # ${FILTER_COMMENT}
     exclude-type: *exclude_wg    # WG отдельно в AWG
     exclude-filter: *exclude_ru     # Исключить российские серверы
+    hidden: ${SG_HIDDEN}         # Скрыть в интерфейсе
     <<: *health_check    # Параметры проверки
 "
     fi
@@ -365,6 +373,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     # AREA_AUTO - полностью автоматический выбор (все выбранные страны)
   - name: AREA_AUTO
     type: fallback    # Переключение при отказе
+    hidden: ${SG_HIDDEN}  # Скрыть в интерфейсе
     proxies:
       ${AREA_AUTO_PROXIES}
     <<: *health_check    # Параметры проверки
@@ -398,6 +407,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     type: url-test    # Тестирование скорости
     use: *providers_list    # Использовать провайдеры
     filter: \"${ALL_FILTER}\"    # ${ALL_FILTER_COMMENT}
+    hidden: ${SG_HIDDEN}         # Скрыть в интерфейсе
     exclude-type: *exclude_wg    # WG отдельно в AWG
     exclude-filter: *exclude_ru     # Исключить российские серверы
     <<: *url_test    # Параметры тестирования
@@ -411,6 +421,7 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     type: fallback    # Переключение при отказе
     use: *providers_list    # Использовать провайдеры
     filter: \"${ALL_FILTER}\"    # ${ALL_FILTER_COMMENT}
+    hidden: ${SG_HIDDEN}         # Скрыть в интерфейсе
     exclude-type: *exclude_wg    # WG отдельно в AWG
     exclude-filter: *exclude_ru     # Исключить российские серверы
     <<: *health_check    # Параметры проверки
