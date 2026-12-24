@@ -19,6 +19,22 @@ export PROVIDER_INTERVAL="${PROVIDER_INTERVAL:-3600}"
 # Перепишем оригинальные переменные подписок на свои,
 # чтобы не зависеть от внезапных изменений в entrypoint.sh
 
+# Провайдеры user_proxies/, которые entrypoint добавил до запуска user_sh,
+# сохраняем при пересборке PROVIDERS_BLOCK/PROVIDERS_LIST
+CHAIN_USER_PROXIES_BLOCK=""
+CHAIN_USER_PROXIES_LIST=""
+if [ -n "${PROVIDERS_BLOCK:-}" ]; then
+    CHAIN_USER_PROXIES_BLOCK=$(printf '%s\n' "$PROVIDERS_BLOCK" | awk '
+        /^  [^ ]/ {
+            keep = ($0 ~ /^  USER_PROXY_[A-Za-z0-9_-]*:$/)
+        }
+        keep { print }
+    ')
+fi
+if [ -n "${PROVIDERS_LIST:-}" ]; then
+    CHAIN_USER_PROXIES_LIST=$(printf '%s\n' "$PROVIDERS_LIST" | grep '^      - USER_PROXY_' || true)
+fi
+
 PROVIDERS_BLOCK=""
 PROVIDERS_LIST=""
 
@@ -166,6 +182,8 @@ build_override() {
 add_http_provider() {
     local name="$1"
     local url="$2"
+    local quoted_url
+    quoted_url=$(printf '%s' "$url" | chain_yaml_quote)
     local filter="$(set_default_var "$name" "PROVIDER_FILTER")"
     local exclude_filter="$(set_default_var "$name" "PROVIDER_EXCLUDE_FILTER")"
     local exclude_type="$(set_default_var "$name" "PROVIDER_EXCLUDE_TYPE")"
@@ -184,7 +202,7 @@ add_http_provider() {
 
     PROVIDERS_BLOCK="${PROVIDERS_BLOCK}  ${name}:
     type: http
-    url: \"${url}\"${sub_params}
+    url: ${quoted_url}${sub_params}
 $(build_health_check "$name")
 "
     PROVIDERS_LIST="${PROVIDERS_LIST}      - ${name}
@@ -198,6 +216,8 @@ add_http_chain_provider() {
     local name="$1"
     local url="$2"
     local chain_name="${name}-via-ru"
+    local quoted_url
+    quoted_url=$(printf '%s' "$url" | chain_yaml_quote)
     local provider_interval="$(set_default_var "$name" "PROVIDER_INTERVAL")"
 
     local sub_params="
@@ -216,7 +236,7 @@ add_http_chain_provider() {
 
     PROVIDERS_CHAIN_BLOCK="${PROVIDERS_CHAIN_BLOCK}  ${chain_name}:
     type: http
-    url: \"${url}\"${sub_params}
+    url: ${quoted_url}${sub_params}
     override:
       dialer-proxy: RU_AUTO           # Сначала идем через RU_AUTO
       exclude-filter: *exclude_ru     # Исключаем RU, чтобы не ходить петлями
@@ -234,12 +254,10 @@ PROVIDERS_CHAIN_LIST=""
 while IFS='=' read -r name value; do
   case "$name" in
     SUB[0-9]*)
-        # Экранируем кавычки в URL, чтобы YAML не сломался
-      value_clean=$(printf '%s' "$value" | sed 's/"/\\"/g')
         # Добавляем обычный провайдер
-      add_http_provider "$name" "$value_clean"
+      add_http_provider "$name" "$value"
         # Добавляем цепочку для этого же источника
-      add_http_chain_provider "$name" "$value_clean"
+      add_http_chain_provider "$name" "$value"
       ;;
     SRV[0-9]*)
         # SRV с http(s)-ссылкой или deeplink-схемой (happ/v2raytun/incy) - это подписка,
@@ -248,10 +266,8 @@ while IFS='=' read -r name value; do
       srv_scheme=$(printf '%s' "$value" | sed 's/:.*//' | tr '[:upper:]' '[:lower:]')
       case "$srv_scheme" in
         http|https|happ|v2raytun|incy)
-            # Экранируем кавычки в URL, чтобы YAML не сломался
-          value_clean=$(printf '%s' "$value" | sed 's/"/\\"/g')
-          add_http_provider "$name" "$value_clean"
-          add_http_chain_provider "$name" "$value_clean"
+          add_http_provider "$name" "$value"
+          add_http_chain_provider "$name" "$value"
           ;;
       esac
       ;;
@@ -260,19 +276,29 @@ done << EOF
 $(env)
 EOF
 
-# Восстановим оригинальный srv/awg/veth, если они были сгенерированы ранее основным entrypoint.sh
-if [ -f "$awg_file" ]; then
-add_provider "AWG" "file" "$awg_file"
+# Восстановим провайдеры, которые entrypoint.sh сгенерировал до запуска user_sh:
+# AWG/VETH теперь inline-провайдеры (без файлов awg.yaml/veth.yaml),
+# SRV по-прежнему подключается из srv_file (только если там есть содержимое)
+if [ -n "${AWG_PROXIES:-}" ]; then
+  add_provider "AWG" "inline" "$AWG_PROXIES"
 fi
 
-# -s, а не -f: entrypoint создает srv_file при любом SRV*, но подключает его
-# только если там есть содержимое (http/deeplink-подписки туда не попадают)
-if [ -s "$srv_file" ]; then
-add_provider "SRV" "file" "$srv_file"
+if [ -n "$CHAIN_USER_PROXIES_BLOCK" ]; then
+  PROVIDERS_BLOCK="${PROVIDERS_BLOCK}${CHAIN_USER_PROXIES_BLOCK}
+"
+fi
+if [ -n "$CHAIN_USER_PROXIES_LIST" ]; then
+  PROVIDERS_LIST="${PROVIDERS_LIST}${CHAIN_USER_PROXIES_LIST}
+"
 fi
 
-if [ -f "$veth_file" ]; then
-add_provider "VETH" "file" "$veth_file"
+# -s, а не -f: entrypoint подключает srv_file только если там есть обычные URI
+if [ -n "${srv_file:-}" ] && [ -s "$srv_file" ]; then
+  add_provider "SRV" "file" "$srv_file"
+fi
+
+if [ -n "${VETH_PROXIES:-}" ]; then
+  add_provider "VETH" "inline" "$VETH_PROXIES"
 fi
 
 # Экспортируем свои переменные для использования в stargate-chain.yaml, остальные переменные экспортируются внутри entrypoint.sh

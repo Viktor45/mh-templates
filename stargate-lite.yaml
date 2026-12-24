@@ -143,6 +143,15 @@ listeners:
 $TUN_IN_AUTOCONFIG    # inbound name: tun-in (для автонастройки более производительного варианта tproxy на поддерживаемом оборудовании)
 
 # ============================================================================
+# === ПОЛЬЗОВАТЕЛЬСКИЕ ПРОКСИ (PROXIES) ===
+# ============================================================================
+
+# Пользовательские прокси, перенесенные контейнером в корневую секцию proxies
+# (файлы user_proxies/ с зависимостями dialer-proxy), подставляются автоматически
+proxies:
+$PROXIES_BLOCK
+
+# ============================================================================
 # === ПОДПИСКИ НА ПРОКСИ (PROXY PROVIDERS) ===
 # ============================================================================
 
@@ -161,7 +170,7 @@ $PROVIDERS_BLOCK
 # Проверяет доступность прокси-сервера по указанному URL
 health_check: &health_check
   url: $HEALTH_CHECK_URL                           # URL для проверки доступности прокси
-  interval: $HEALTH_CHECK_INTERVAL                 # Интервал проверки в секундах (по умолчанию 60)
+  interval: $GROUP_INTERVAL                        # Интервал проверки в секундах (по умолчанию 60)
   expected-status: $HEALTH_CHECK_EXPECTED_STATUS   # Ожидаемый HTTP-статус ответа
   lazy: $HEALTH_CHECK_LAZY                         # Тестировать сразу при запуске
   timeout: $HEALTH_CHECK_TIMEOUT                   # Таймаут ожидания ответа в миллисекундах
@@ -172,11 +181,11 @@ health_check: &health_check
 # Измеряет задержку до указанного URL для каждого прокси
 url_test: &url_test
   url: $HEALTH_CHECK_URL    # URL для измерения задержки
-  interval: $HEALTH_CHECK_INTERVAL    # Интервал тестирования в секундах
+  interval: $GROUP_INTERVAL    # Интервал тестирования в секундах
   lazy: $HEALTH_CHECK_LAZY    # Тестировать сразу при запуске
   expected-status: $HEALTH_CHECK_EXPECTED_STATUS    # Ожидаемый HTTP-статус
   timeout: $HEALTH_CHECK_TIMEOUT    # Таймаут ожидания ответа в миллисекундах
-  tolerance: $TOLERANCE    # Допустимая разница задержки (мс)
+  tolerance: $GROUP_TOLERANCE    # Допустимая разница задержки (мс)
 
 # Специальная конфигурация для AWG-прокси с уменьшенной толерантностью
 url_test_awg: &url_test_awg
@@ -184,13 +193,8 @@ url_test_awg: &url_test_awg
   tolerance: 30    # Более строгий выбор (30 мс)
 
 # ============================================================================
-# === СПИСКИ ПРОВАЙДЕРОВ И ФИЛЬТРЫ (ANCHORS) ===
+# === ФИЛЬТРЫ ПРОКСИ (ANCHORS) ===
 # ============================================================================
-
-# Список провайдеров для основных прокси
-# Используется в группах типа url-test и fallback
-providers_list: &providers_list
-$PROVIDERS_LIST
 
 # Регулярное выражение для исключения российских прокси
 # Используется в группах для иностранного трафика
@@ -331,7 +335,8 @@ proxy-groups:
     # FASTEST - автоматически выбирает самый быстрый прокси по задержке
   - name: FASTEST
     type: url-test    # Тестирование скорости
-    use: *providers_list    # Использовать провайдеры
+    include-all: true       # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     exclude-filter: *exclude_ru    # Исключить российские серверы
     exclude-type: *exclude_wg    # WG отдельно в AWG
     <<: *url_test    # Параметры тестирования
@@ -339,7 +344,8 @@ proxy-groups:
     # FAILOVER - резервный прокси при отказе основного
   - name: FAILOVER
     type: fallback    # Переключение при отказе
-    use: *providers_list    # Использовать провайдеры
+    include-all: true       # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     exclude-filter: *exclude_ru    # Исключить российские серверы
     exclude-type: *exclude_wg    # WG отдельно в AWG
     <<: *health_check    # Параметры проверки
@@ -348,7 +354,8 @@ proxy-groups:
   - name: LOADBALANCE
     type: load-balance              # Балансировка нагрузки
     strategy: $LOADBALANCE_STRATEGY # Стратегия балансировки (round-robin, consistent-hashing, sticky-sessions)
-    use: *providers_list            # Использовать провайдеры
+    include-all: true               # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     exclude-filter: *exclude_ru     # Исключить российские серверы
     exclude-type: *exclude_wg       # WG отдельно в AWG
     <<: *health_check               # Параметры тестирования
@@ -357,7 +364,8 @@ proxy-groups:
     # MANUAL - ручной выбор иностранного прокси
   - name: MANUAL
     type: select    # Ручной выбор
-    use: *providers_list    # Использовать провайдеры
+    include-all: true       # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     exclude-filter: *exclude_ru    # Исключить российские серверы
 
     # --------------------------------------------------------------------------
@@ -378,13 +386,15 @@ proxy-groups:
     # RU_MANUAL - ручной выбор российского прокси
   - name: RU_MANUAL
     type: select                    # Ручной выбор
-    use: *providers_list            # Использовать провайдеры
+    include-all: true               # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     filter: *filter_ru              # Только российские серверы
 
     # RU_FASTEST - самый быстрый российский прокси
   - name: RU_FASTEST
     type: url-test                  # Тестирование скорости
-    use: *providers_list            # Использовать провайдеры
+    include-all: true               # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     filter: *filter_ru              # Только российские серверы
     exclude-type: *exclude_wg       # WG отдельно в AWG
     <<: *url_test                   # Параметры тестирования
@@ -392,7 +402,8 @@ proxy-groups:
     # RU_FAILOVER - резервный российский прокси
   - name: RU_FAILOVER
     type: fallback                  # Переключение при отказе
-    use: *providers_list            # Использовать провайдеры
+    include-all: true               # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     filter: *filter_ru              # Только российские серверы
     exclude-type: *exclude_wg       # WG отдельно в AWG
     <<: *health_check               # Параметры проверки
@@ -401,7 +412,8 @@ proxy-groups:
   - name: RU_LOADBALANCE
     type: load-balance              # Балансировка нагрузки
     strategy: $LOADBALANCE_STRATEGY # Стратегия балансировки (round-robin, consistent-hashing, sticky-sessions)
-    use: *providers_list            # Использовать провайдеры
+    include-all: true               # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     filter: *filter_ru              # Только российские серверы
     exclude-type: *exclude_wg       # WG отдельно в AWG
     <<: *health_check               # Параметры тестирования
@@ -425,20 +437,23 @@ proxy-groups:
     # AWG_MANUAL - ручной выбор AWG-прокси
   - name: AWG_MANUAL
     type: select                    # Ручной выбор
-    use: *providers_list            # Использовать провайдеры
+    include-all: true               # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     exclude-type: *exclude_awg      # Только AWG-протоколы
 
     # AWG_FASTEST - самый быстрый AWG-прокси
   - name: AWG_FASTEST
     type: url-test                  # Тестирование скорости
-    use: *providers_list            # Использовать провайдеры
+    include-all: true               # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     exclude-type: *exclude_awg      # Только AWG-протоколы
     <<: *url_test_awg               # Параметры тестирования (tolerance: 30)
 
     # AWG_FAILOVER - резервный AWG-прокси
   - name: AWG_FAILOVER
     type: fallback                  # Переключение при отказе
-    use: *providers_list            # Использовать провайдеры
+    include-all: true               # Включить все доступные прокси (провайдеры и root proxies)
+    empty-fallback: $GROUP_EMPTY_FALLBACK  # Прокси при пустой группе
     exclude-type: *exclude_awg      # Только AWG-протоколы
     <<: *health_check               # Параметры проверки
 

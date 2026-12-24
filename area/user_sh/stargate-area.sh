@@ -260,7 +260,8 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
   - name: ${CODE}_LOADBALANCE
     type: load-balance              # Балансировка нагрузки
     strategy: ${LOADBALANCE_STRATEGY}
-    use: *providers_list
+    include-all: true
+    empty-fallback: ${GROUP_EMPTY_FALLBACK:-REJECT}    # Прокси при пустой группе
     filter: \"${FILTER_PATTERN}\"
     exclude-type: *exclude_wg       # WG отдельно в AWG
     exclude-filter: *exclude_ru     # Исключить российские серверы
@@ -272,7 +273,8 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     # ${CODE}_MANUAL - ручной выбор прокси (${COUNTRY_NAME})
   - name: ${CODE}_MANUAL
     type: select    # Ручной выбор
-    use: *providers_list    # Использовать провайдеры
+    include-all: true
+    empty-fallback: ${GROUP_EMPTY_FALLBACK:-REJECT}    # Прокси при пустой группе
     filter: '${FILTER_PATTERN}'    # ${FILTER_COMMENT}
 "
 
@@ -282,7 +284,8 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     # ${CODE}_FASTEST - самый быстрый прокси (${COUNTRY_NAME})
   - name: ${CODE}_FASTEST
     type: url-test    # Тестирование скорости
-    use: *providers_list    # Использовать провайдеры
+    include-all: true
+    empty-fallback: ${GROUP_EMPTY_FALLBACK:-REJECT}    # Прокси при пустой группе
     filter: \"${FILTER_PATTERN}\"    # ${FILTER_COMMENT}
     exclude-type: *exclude_wg    # WG отдельно в AWG
     exclude-filter: *exclude_ru  # Исключить российские серверы
@@ -297,7 +300,8 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     # ${CODE}_FAILOVER - резервный прокси (${COUNTRY_NAME})
   - name: ${CODE}_FAILOVER
     type: fallback    # Переключение при отказе
-    use: *providers_list    # Использовать провайдеры
+    include-all: true
+    empty-fallback: ${GROUP_EMPTY_FALLBACK:-REJECT}    # Прокси при пустой группе
     filter: \"${FILTER_PATTERN}\"    # ${FILTER_COMMENT}
     exclude-type: *exclude_wg    # WG отдельно в AWG
     exclude-filter: *exclude_ru     # Исключить российские серверы
@@ -384,7 +388,8 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
   - name: AREA_LOADBALANCE
     type: load-balance              # Балансировка нагрузки
     strategy: ${LOADBALANCE_STRATEGY}
-    use: *providers_list
+    include-all: true
+    empty-fallback: ${GROUP_EMPTY_FALLBACK:-REJECT}    # Прокси при пустой группе
     filter: \"${ALL_FILTER}\"
     exclude-type: *exclude_wg       # WG отдельно в AWG
     exclude-filter: *exclude_ru     # Исключить российские серверы
@@ -396,7 +401,8 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     # AREA_MANUAL - ручной выбор прокси (все выбранные страны)
   - name: AREA_MANUAL
     type: select    # Ручной выбор
-    use: *providers_list    # Использовать провайдеры
+    include-all: true
+    empty-fallback: ${GROUP_EMPTY_FALLBACK:-REJECT}    # Прокси при пустой группе
     filter: '${ALL_FILTER}'    # ${ALL_FILTER_COMMENT}
 "
 
@@ -405,7 +411,8 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     # AREA_FASTEST - самый быстрый прокси (все выбранные страны)
   - name: AREA_FASTEST
     type: url-test    # Тестирование скорости
-    use: *providers_list    # Использовать провайдеры
+    include-all: true
+    empty-fallback: ${GROUP_EMPTY_FALLBACK:-REJECT}    # Прокси при пустой группе
     filter: \"${ALL_FILTER}\"    # ${ALL_FILTER_COMMENT}
     hidden: ${SG_HIDDEN}         # Скрыть в интерфейсе
     exclude-type: *exclude_wg    # WG отдельно в AWG
@@ -419,7 +426,8 @@ if [ "$CONFIG" = "stargate-area.yaml" ]; then
     # AREA_FAILOVER - резервный прокси (все выбранные страны)
   - name: AREA_FAILOVER
     type: fallback    # Переключение при отказе
-    use: *providers_list    # Использовать провайдеры
+    include-all: true
+    empty-fallback: ${GROUP_EMPTY_FALLBACK:-REJECT}    # Прокси при пустой группе
     filter: \"${ALL_FILTER}\"    # ${ALL_FILTER_COMMENT}
     hidden: ${SG_HIDDEN}         # Скрыть в интерфейсе
     exclude-type: *exclude_wg    # WG отдельно в AWG
